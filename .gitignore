@@ -1,0 +1,24 @@
+# Secrets
+.env
+*.session
+*.session-journal
+session*
+
+# Data
+downloads/
+jobs.json
+*.zip
+*.part
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telegram Downloader</title>
+<style>
+  :root {
+    --bg: #09090b; --card: #0c0c0f; --border: #27272a; --hover: #18181b;
+    --fg: #fafafa; --muted: #a1a1aa; --faint: #71717a;
+    --ok: #4ade80; --bad: #f87171; --warn: #fbbf24; --blue: #60a5fa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 14px/1.5 Inter, "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 16px 80px; }
+  h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; margin: 0; }
+  .sub { color: var(--muted); margin: 4px 0 24px; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
+  .pad { padding: 16px; }
+
+  textarea { display: block; width: 100%; min-height: 120px; resize: vertical; padding: 10px 12px;
+             background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 6px;
+             font: 13px/1.6 ui-monospace, "Cascadia Code", Consolas, monospace; }
+  textarea::placeholder { color: var(--faint); }
+  textarea:focus, button:focus-visible, input:focus-visible { outline: none; border-color: var(--fg); box-shadow: 0 0 0 2px #fafafa33; }
+
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .row.between { justify-content: space-between; }
+  .opts { margin-top: 12px; }
+  .check { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); cursor: pointer; user-select: none; }
+  .check input { accent-color: #fafafa; width: 14px; height: 14px; margin: 0; }
+  .hint { color: var(--faint); font-size: 12px; }
+
+  button { font: inherit; font-weight: 500; height: 34px; padding: 0 12px; border-radius: 6px; cursor: pointer;
+           background: transparent; color: var(--fg); border: 1px solid var(--border); transition: background .12s, border-color .12s; }
+  button:hover:not(:disabled) { background: var(--hover); border-color: #3f3f46; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.primary { background: var(--fg); color: #09090b; border-color: var(--fg); }
+  button.primary:hover:not(:disabled) { background: #e4e4e7; border-color: #e4e4e7; }
+  button.sm { height: 28px; padding: 0 10px; font-size: 12px; }
+  button.danger { color: var(--bad); }
+  button.danger:hover:not(:disabled) { background: #f8717114; border-color: #f8717155; }
+
+  .toolbar { position: sticky; top: 0; z-index: 5; background: #09090bee; backdrop-filter: blur(8px);
+             margin: 28px -16px 12px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
+  .banner { display: none; margin-bottom: 12px; padding: 10px 12px; border: 1px solid #fbbf2455; background: #fbbf2410;
+            color: var(--warn); border-radius: 6px; font-size: 13px; }
+  .banner.on { display: block; }
+
+  .tabs { display: flex; gap: 2px; margin: 0 0 12px; border-bottom: 1px solid var(--border); }
+  .tab { height: 32px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); padding: 0 12px; }
+  .tab:hover:not(:disabled) { background: transparent; color: var(--fg); }
+  .tab.on { color: var(--fg); border-bottom-color: var(--fg); }
+  .tab span { color: var(--faint); margin-left: 4px; font-weight: 400; }
+
+  .job { padding: 12px 14px; margin-bottom: 8px; }
+  .top { display: flex; align-items: center; gap: 10px; }
+  .name { flex: 1; min-width: 0; font: 13px ui-monospace, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .badge { font-size: 12px; font-weight: 500; padding: 1px 8px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); white-space: nowrap; }
+  .badge.downloading { color: var(--blue); border-color: #60a5fa55; }
+  .badge.done { color: var(--ok); border-color: #4ade8055; }
+  .badge.failed { color: var(--bad); border-color: #f8717155; }
+  .bar { height: 3px; background: var(--border); border-radius: 2px; margin: 10px 0 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--fg); transition: width .4s; }
+  .job.done .bar i { background: var(--ok); }
+  .job.failed .bar i { background: var(--bad); }
+  .meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); }
+  .meta a { color: var(--fg); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+  .meta a:hover { text-decoration-color: var(--fg); }
+  .err { margin-top: 6px; font-size: 12px; color: var(--bad); }
+  .empty { text-align: center; padding: 48px 0; color: var(--faint); border: 1px dashed var(--border); border-radius: 8px; }
+
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+           background: var(--fg); color: #09090b; padding: 8px 14px; border-radius: 6px; font-weight: 500; transition: .2s; }
+  #toast.on { opacity: 1; transform: translate(-50%, 0); }
+  @media (max-width: 520px) { .top { flex-wrap: wrap; } .name { flex-basis: 100%; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Telegram Downloader</h1>
+  <p class="sub">Paste links, one per line. Files download one at a time, in order.</p>
+
+  <section class="card pad">
+    <textarea id="links" placeholder="https://t.me/channel/310&#10;https://t.me/channel/311" spellcheck="false"></textarea>
+    <div class="row between opts">
+      <div class="row" style="gap:16px">
+        <label class="check"><input type="checkbox" id="videosOnly" checked> Videos only</label>
+        <label class="check"><input type="checkbox" id="album"> Whole album</label>
+        <span class="hint" id="count">0 links</span>
+      </div>
+      <button class="primary" id="add" disabled>Add to queue <span class="hint" style="color:#52525b">Ctrl+Enter</span></button>
+    </div>
+  </section>
+
+  <div class="toolbar">
+    <div class="row between">
+      <div class="row">
+        <button id="pause">Pause</button>
+        <button id="retryFailed" class="sm">Retry failed</button>
+      </div>
+      <div class="row">
+        <button id="clearFailed" class="sm danger">Clear failed</button>
+        <button id="clearDone" class="sm">Clear done</button>
+        <button id="zip" class="sm">Download ZIP</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="banner" id="banner">Queue paused. The current file will finish, then nothing new starts until you resume.</div>
+
+  <nav class="tabs" id="tabs"></nav>
+  <div id="list"></div>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const size = (b) => b >= 1e9 ? (b / 1e9).toFixed(2) + " GB" : (b / 1e6).toFixed(1) + " MB";
+const api = (url, method = "POST", body) => fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) }).then((r) => r.json());
+const LINK_RE = /https?:\/\/(?:t|telegram)\.me\/\S+/g;
+let state = { jobs: [], paused: false }, filter = "all", last = "", toastT;
+
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2200); }
+
+$("links").addEventListener("input", () => {
+  const n = new Set($("links").value.match(LINK_RE) || []).size;
+  $("count").textContent = n + (n === 1 ? " link" : " links");
+  $("add").disabled = n === 0;
+});
+$("links").addEventListener("keydown", (e) => { if (e.ctrlKey && e.key === "Enter") $("add").click(); });
+
+$("add").onclick = async () => {
+  const text = $("links").value;
+  const r = await api("/api/add", "POST", { text, videos_only: $("videosOnly").checked, album: $("album").checked });
+  $("links").value = ""; $("links").dispatchEvent(new Event("input"));
+  toast(`Added ${r.added}` + (r.skipped ? `, skipped ${r.skipped} duplicate/invalid` : ""));
+  load();
+};
+$("pause").onclick = async () => { await api(state.paused ? "/api/resume" : "/api/pause"); toast(state.paused ? "Resumed" : "Paused"); load(); };
+$("retryFailed").onclick = async () => { await api("/api/retry-failed"); toast("Retrying failed links"); load(); };
+$("clearFailed").onclick = async () => { await api("/api/clear?scope=failed"); toast("Cleared failed"); load(); };
+$("clearDone").onclick = async () => { await api("/api/clear?scope=done"); toast("Cleared completed"); load(); };
+$("zip").onclick = () => { location.href = "/api/zip"; };
+
+window.act = async (kind, id) => {
+  if (kind === "remove") await api(`/api/job/${id}`, "DELETE");
+  else await api(`/api/${kind}/${id}`);
+  load();
+};
+window.setFilter = (f) => { filter = f; draw(); };
+
+const GROUPS = {
+  all: () => true,
+  active: (j) => j.status === "queued" || j.status === "downloading",
+  done: (j) => j.status === "done",
+  failed: (j) => j.status === "failed" || j.status === "cancelled",
+};
+const LABELS = { all: "All", active: "Active", done: "Done", failed: "Failed" };
+
+function card(j) {
+  const short = j.link.replace(/^https?:\/\/(?:t|telegram)\.me\//, "");
+  const files = j.files.map((f) => `<a href="${f.url}" download>${esc(f.name)}</a><span>${size(f.size)}</span>`).join("");
+  const speed = j.status === "downloading" && j.speed ? `<span>${size(j.speed)}/s</span>` : "";
+  const busy = j.status === "queued" || j.status === "downloading";
+  const actions =
+    (busy ? `<button class="sm" onclick="act('cancel',${j.id})">Cancel</button>` : "") +
+    (j.status === "queued" ? `<button class="sm" onclick="act('remove',${j.id})">Remove</button>` : "") +
+    (j.status === "failed" || j.status === "cancelled" ? `<button class="sm" onclick="act('retry',${j.id})">Retry</button>` : "") +
+    (!busy ? `<button class="sm" onclick="act('remove',${j.id})">Clear</button>` : "");
+  const pct = j.status === "downloading" ? ` ${Math.round(j.progress)}%` : "";
+  return `<div class="card job ${j.status}">
+    <div class="top"><span class="name" title="${esc(j.link)}">${esc(short)}</span>
+      <span class="badge ${j.status}">${j.status}${pct}</span>${actions}</div>
+    <div class="bar"><i style="width:${j.status === "failed" ? 100 : j.progress}%"></i></div>
+    <div class="meta">${speed}${files || (j.status === "queued" ? "<span>Waiting in queue</span>" : "")}</div>
+    ${j.error ? `<div class="err">${esc(j.error)}</div>` : ""}
+  </div>`;
+}
+
+function draw() {
+  const { jobs, paused } = state;
+  const n = (g) => jobs.filter(GROUPS[g]).length;
+  $("tabs").innerHTML = Object.keys(LABELS).map((g) =>
+    `<button class="tab ${filter === g ? "on" : ""}" onclick="setFilter('${g}')">${LABELS[g]}<span>${n(g)}</span></button>`).join("");
+  const shown = jobs.filter(GROUPS[filter]);
+  $("list").innerHTML = shown.length ? shown.slice().reverse().map(card).join("")
+    : `<div class="empty">${jobs.length ? "Nothing in this tab." : "No downloads yet. Paste links above to start."}</div>`;
+  $("pause").textContent = paused ? "Resume queue" : "Pause queue";
+  $("pause").classList.toggle("primary", paused);
+  $("banner").classList.toggle("on", paused);
+  $("retryFailed").disabled = !jobs.some((j) => j.status === "failed");
+  $("clearFailed").disabled = !jobs.some((j) => j.status === "failed");
+  $("clearDone").disabled = !jobs.some((j) => j.status === "done");
+}
+
+async function load() {
+  try {
+    const data = await fetch("/api/jobs").then((r) => r.json());
+    const key = JSON.stringify(data);
+    state = data;
+    if (key !== last) { last = key; draw(); }
+  } catch (e) { /* server restarting, retry on next tick */ }
+}
+$("links").dispatchEvent(new Event("input"));
+load();
+setInterval(load, 1200);
+</script>
+</body>
+</html>
