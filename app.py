@@ -54,10 +54,23 @@ async def fetch_msgs(chat, mid, album):
     msg = await client.get_messages(chat, ids=mid)
     if not msg:
         raise ValueError("Post not found. Is the account a member of this channel?")
+    if getattr(msg.chat, "noforwards", False):
+        raise ValueError("Channel has 'restrict saving content' enabled")
     if album and msg.grouped_id:
         near = await client.get_messages(chat, ids=list(range(max(1, mid - 9), mid + 10)))
         return [m for m in near if m and m.grouped_id == msg.grouped_id]
     return [msg]
+
+
+async def fs_retry(fn, tries=15):
+    """Windows can keep a file locked for a moment (antivirus, indexer). Retry instead of failing."""
+    for n in range(tries):
+        try:
+            return fn()
+        except PermissionError:
+            if n == tries - 1:
+                raise
+            await asyncio.sleep(0.5)
 
 
 async def fast_download(m, dest, cb):
@@ -87,13 +100,17 @@ async def fast_download(m, dest, cb):
                 got += len(chunk)
                 cb(got, size)
 
+    tasks = [asyncio.create_task(part(i)) for i in range(PARTS)]
     try:
-        await asyncio.gather(*(part(i) for i in range(PARTS)))
+        await asyncio.gather(*tasks)
         if tmp.stat().st_size != size:
             raise IOError("Incomplete download, please retry")
-        tmp.replace(dest)
+        await fs_retry(lambda: tmp.replace(dest))   # antivirus can briefly lock a fresh file
     except BaseException:
-        tmp.unlink(missing_ok=True)         # never leave partial files behind
+        for t in tasks:                             # stop every part and wait until its file handle is closed
+            t.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        await fs_retry(lambda: tmp.unlink(missing_ok=True))
         raise
 
 
